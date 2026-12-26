@@ -1,0 +1,156 @@
+
+name: Build ES09 CONTROL APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/es09/control
+          mkdir -p app/src/main
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "ES09CONTROL"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.es09.control'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.es09.control'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="ES09 CONTROL">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/es09/control/MainActivity.java <<'EOF'
+          package com.es09.control;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+              public void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  getWindow().getDecorView().setBackgroundColor(Color.rgb(12,12,16));
+
+                  LinearLayout page = new LinearLayout(this);
+                  page.setOrientation(1);
+                  page.setPadding(24,40,24,24);
+
+                  TextView title = new TextView(this);
+                  title.setText("ES09 CONTROL");
+                  title.setTextColor(Color.RED);
+                  title.setTextSize(30);
+                  title.setGravity(Gravity.CENTER);
+                  page.addView(title);
+
+                  TextView subtitle = new TextView(this);
+                  subtitle.setText("5TH WHEEL ES09D");
+                  subtitle.setTextColor(Color.WHITE);
+                  subtitle.setTextSize(16);
+                  subtitle.setGravity(Gravity.CENTER);
+                  page.addView(subtitle);
+
+                  add(page, "BLUETOOTH", "Noch nicht verbunden");
+                  add(page, "GESCHWINDIGKEIT", "-- km/h");
+                  add(page, "AKKU", "-- %");
+                  add(page, "STATUS", "Warte auf Roller-Verbindung");
+
+                  TextView note = new TextView(this);
+                  note.setText("Demo-Version · Sichere Hersteller-Einstellungen");
+                  note.setTextColor(Color.LTGRAY);
+                  note.setGravity(Gravity.CENTER);
+                  note.setPadding(0,40,0,0);
+                  page.addView(note);
+
+                  setContentView(page);
+              }
+
+              void add(LinearLayout page, String heading, String value) {
+                  TextView item = new TextView(this);
+                  item.setText(heading + "\n" + value);
+                  item.setTextColor(Color.WHITE);
+                  item.setTextSize(20);
+                  item.setPadding(18,22,18,22);
+                  page.addView(item);
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ES09-CONTROL-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
